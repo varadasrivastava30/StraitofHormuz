@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strait of Hormuz: hand-controlled shipping</title>
+<style>
+:root{--bg:#070b12;--ink:#e6edf6;--mut:#8a97aa;--teal:#2dd4bf;--red:#ff5d5d;--amb:#fbbf24}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;width:100%;height:100%}
+#title{position:fixed;top:18px;left:20px}
+#title h1{margin:0;font-size:20px;letter-spacing:.3px}
+#title p{margin:4px 0 10px;color:var(--mut);font-size:12px}
+#date{font-size:34px;font-weight:700;margin:14px 0 4px;font-variant-numeric:tabular-nums}
+#ev{color:var(--mut);font-size:12px;max-width:300px;min-height:34px;line-height:1.4}
+#tl{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);width:min(520px,50vw);height:4px;background:#17202e;border-radius:3px}
+#tlf{height:100%;width:0;background:var(--red);border-radius:3px}
+#tlm{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);width:min(520px,50vw);display:flex;justify-content:space-between;font-size:10px;color:var(--mut)}
+#pill{display:inline-block;padding:5px 12px;border-radius:99px;font-weight:700;font-size:12px;letter-spacing:1px;border:1px solid var(--teal);color:var(--teal);transition:.3s}
+#pill.c{border-color:var(--red);color:var(--red)}
+#pill.m{border-color:var(--amb);color:var(--amb)}
+#panel{position:fixed;top:16px;right:16px;width:310px;background:rgba(12,18,28,.88);border:1px solid #1d2a3d;border-radius:12px;padding:14px 14px 8px}
+#panel h2{margin:0 0 10px;font-size:11px;letter-spacing:1.5px;color:var(--mut);font-weight:600}
+.row{margin-bottom:11px}
+.row .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.row .l{color:var(--mut);font-size:12px}
+.row .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.bar{height:4px;background:#17202e;border-radius:3px;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--teal)}
+#note{color:var(--mut);font-size:11px;line-height:1.4;margin:2px 0 6px}
+#cam{position:fixed;left:16px;bottom:16px;width:200px;height:150px;border-radius:10px;overflow:hidden;border:1px solid #1d2a3d;background:#0b1220}
+#cam canvas{width:100%;height:100%}
+#camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:var(--mut);font-size:12px}
+#hint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:var(--mut);font-size:13px;text-align:center}
+#hint b{color:var(--ink)}
+#srcBtn{position:fixed;right:16px;bottom:16px;background:#101826;color:var(--mut);border:1px solid #1d2a3d;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px}
+#src{display:none;position:fixed;right:16px;bottom:56px;width:380px;max-height:60vh;overflow:auto;background:rgba(12,18,28,.97);border:1px solid #1d2a3d;border-radius:12px;padding:14px;font-size:12px;line-height:1.5;color:var(--mut)}
+#src b{color:var(--ink)}#src li{margin-bottom:6px}#src ul{padding-left:16px;margin:6px 0}
+</style></head><body>
+<canvas id="map"></canvas>
+<div id="title"><h1>Strait of Hormuz</h1><p>Open your palm to let ships through. Hold a fist to close the strait and watch 2026 unfold key date by key date.</p><span id="pill">STRAIT OPEN</span><div id="date">27 Feb 2026</div><div id="ev"></div></div>
+<div id="tl"><div id="tlf"></div></div><div id="tlm"><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span></div>
+<div id="panel"><h2>DATA AT THIS DATE</h2><div id="rows"></div><div id="note"></div></div>
+<div id="cam"><canvas id="pv" width="200" height="150"></canvas><div id="camMsg">Starting camera...</div></div>
+<div id="hint"><b>Open palm</b> = Feb 2026, strait open &nbsp;·&nbsp; <b>Closed fist</b> = strait closed, time runs to today<br>No camera? Hold the mouse button or Space to make a fist.</div>
+<button id="srcBtn">Sources (S)</button>
+<div id="src"><b>Data sources</b>
+<ul>
+<li><b>Vessels per day:</b> S&amp;P Global Commodities at Sea / CERA: ~135 a day in Feb 2026, 7 in March, 14 in April, 11 in late May (Platts special report, 29 May 2026); 750 transits in October, about 24 a day (S&amp;P, 2 Nov). Jun-Sep interpolated; no S&amp;P reading after October. S&amp;P counts observed and assumed transits, including ships with AIS off, so it is higher than AIS-only counts.</li>
+<li><b>Oil via strait:</b> S&amp;P Global/EIA ~20 M b/d pre-war; S&amp;P/Platts "standstill" early Mar; US official &gt;10 M b/d (2 Jul, Irish Times); Kpler 13.1 (late Sep), ~14 (mid Oct), 8.3-8.6 (Nov).</li>
+<li><b>Brent:</b> $72.48 (27 Feb), $118.35 peak (31 Mar), $117.64 (30 Oct), $89.37 (23 Nov), via Marketcalls/Reuters. In between Brent swung ~$70-118; the page interpolates.</li>
+<li><b>VLCC Gulf to China:</b> Platts via S&amp;P Global: $46.04 (27 Feb), $124.14 (3 Mar), $64.14 (31 Mar), $80.69 (10 Apr), $74.48 (16 Jun), $77.96 (22 Jul, last reading found).</li>
+<li><b>War-risk premium:</b> Platts, Marsh, BRS, Lloyd's List: 0.25% pre-war; 2.5% early Mar; ~1% late Mar; 0.3-0.5% Apr; 5-10% Jun; 7.5-10% Jul; 7-9% Nov.</li>
+<li><b>Incidents:</b> IMO-confirmed, via UANI shipping updates: 129 (5 Nov) to 141 (23 Nov); earlier months interpolated.</li>
+<li><b>Events and geography:</b> hormuz.now timeline, Wikipedia. Width ~39 km (21 nm): IEA.</li>
+</ul>
+Values between dated readings are interpolated. Mixed sources and methods; not a live feed.</div>
+<video id="vid" playsinline muted style="display:none"></video>
+<script>
+const $=s=>document.querySelector(s);
+const cv=$('#map'),ctx=cv.getContext('2d'),pv=$('#pv'),pc=pv.getContext('2d'),vid=$('#vid');
+let W,H,D=window.devicePixelRatio||1,pts=[],cum=[],L=0,SP=.014;
+const TB=.47;
+let lc=document.createElement('canvas');
+function rs(){W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;ctx.setTransform(D,0,0,D,0,0);
+ const q=[[0,.8],[.2,.68],[.36,.52],[.5,.36],[.6,.26],[.7,.22],[.78,.28],[.84,.42],[.88,.62],[.9,.8],[.92,1]];
+ pts=q.map(p=>[p[0]*W,p[1]*H]);cum=[0];
+ for(let i=1;i<pts.length;i++)cum[i]=cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+ L=cum[cum.length-1];SP=34/L;buildLand()}
+addEventListener('resize',rs);rs();
+function at(t){const d=t*L;let i=1;while(i<cum.length-1&&cum[i]<d)i++;
+ const f=Math.max(0,Math.min(1,(d-cum[i-1])/(cum[i]-cum[i-1]))),a=pts[i-1],b=pts[i];
+ return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,a:Math.atan2(b[1]-a[1],b[0]-a[0])}}
+// metrics
+const D0=Date.parse('2026-02-27'),dy=d=>(Date.parse(d)-D0)/864e5,TOT=dy('2026-11-30');
+const KD=[['2026-02-27','Before the war: about 135 vessels a day (S&P Global Commodities at Sea)'],['2026-03-04','March: traffic collapses to about 7 vessels a day (S&P)'],['2026-03-31','Brent peaks at $118.35'],['2026-04-15','April: fragile rebound to about 14 vessels a day as the US blockade of Iranian ports begins (S&P)'],['2026-05-29','Late May: about 11 vessels a day, under 2 tankers (S&P)'],['2026-06-17','Islamabad Memorandum: partial reopening'],['2026-07-08','Ceasefire collapses; Iran strikes ships'],['2026-08-28','IMO: up to 400 ships, ~6,000 seafarers unable to leave the Gulf'],['2026-10-30','October: 750 transits, about 24 a day, a three-month high (S&P); Brent $117.64'],['2026-11-22','Five vessels struck in the strait (UKMTO)'],['2026-11-30','Latest S&P reading (Oct): about 24 vessels a day vs 135 pre-war; strait still restricted']];
+const STEPS=KD.map(k=>dy(k[0])),CAP=KD.map(k=>k[1]),NS=KD.length;
+const M=[
+ {l:'Vessels per day (S&P, to Oct)',inv:1,f:v=>v<10?v.toFixed(1):Math.round(v),a:[['2026-02-27',135],['2026-03-02',7],['2026-03-31',7],['2026-04-15',14],['2026-05-29',11],['2026-10-31',24.2],['2026-11-30',24.2]]},
+ {l:'Oil via strait (M b/d)',inv:1,f:v=>v.toFixed(1),a:[['2026-02-27',20],['2026-03-04',.5],['2026-07-02',10],['2026-09-28',13.1],['2026-10-18',14],['2026-11-11',8.3],['2026-11-30',8.6]]},
+ {l:'Brent ($/bbl)',f:v=>'$'+v.toFixed(2),a:[['2026-02-27',72.48],['2026-03-31',118.35],['2026-10-30',117.64],['2026-11-10',91.49],['2026-11-13',95.84],['2026-11-23',89.37],['2026-11-30',89.37]]},
+ {l:'VLCC Gulf to China ($/mt)',f:v=>'$'+v.toFixed(2),a:[['2026-02-27',46.04],['2026-03-03',124.14],['2026-03-31',64.14],['2026-04-07',62.69],['2026-04-10',80.69],['2026-06-16',74.48],['2026-07-22',77.96],['2026-11-30',77.96]]},
+ {l:'War-risk premium (% of hull)',f:v=>v.toFixed(2)+'%',a:[['2026-02-27',.25],['2026-03-10',2.5],['2026-03-27',1],['2026-04-10',.4],['2026-06-15',7.5],['2026-07-22',8.75],['2026-11-09',8],['2026-11-30',8]]},
+ {l:'IMO-confirmed incidents',f:v=>Math.round(v),a:[['2026-02-27',0],['2026-11-05',129],['2026-11-13',136],['2026-11-18',138],['2026-11-23',141],['2026-11-30',141]]}];
+M.forEach(m=>{m.p=m.a.map(([d,v])=>[dy(d),v]);const vs=m.p.map(x=>x[1]);m.lo=Math.min(...vs);m.hi=Math.max(...vs)});
+const ip=(p,x)=>{if(x<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(x<=p[i][0]){const f=(x-p[i-1][0])/(p[i][0]-p[i-1][0]);return p[i-1][1]+(p[i][1]-p[i-1][1])*f}return p[p.length-1][1]};
+const EV=[['2026-02-27','Before the war: about 78 ships a day (Feb average, IMF PortWatch)'],['2026-02-28','US and Israeli strikes on Iran begin; Iran declares the strait closed'],['2026-03-04','Zero transits recorded (IMF PortWatch)'],['2026-03-31','Brent peaks at $118.35'],['2026-04-08','Ceasefire takes effect'],['2026-04-13','US begins blockading Iranian ports'],['2026-06-17','Islamabad Memorandum: partial reopening'],['2026-06-24','Transits peak at 51 a day'],['2026-07-08','Ceasefire collapses; Iran strikes ships'],['2026-07-14','US blockade of Iranian ports reimposed'],['2026-08-28','IMO: up to 400 ships, ~6,000 seafarers unable to leave the Gulf'],['2026-10-30','Brent settles at $117.64, highest since April'],['2026-11-02','Iranian ship blacklist reaches 240 vessels'],['2026-11-22','Five vessels struck in the strait (UKMTO)']];
+$('#rows').innerHTML=M.map(()=>'<div class="row"><div class="t"><span class="l"></span><span class="v"></span></div><div class="bar"><i></i></div></div>').join('');
+const rowEls=[...document.querySelectorAll('.row')];
+M.forEach((m,i)=>rowEls[i].querySelector('.l').textContent=m.l);
+let cur=M.map(m=>m.p[0][1]),leak=0;
+// state
+let ships=[],acc=0,sq=0,sqT=0,s=0,u=0,ci=0,held=false,hand=null,lastHand=0,hl=null,lastVT=-1,lane=0,ui=0;
+addEventListener('mousedown',()=>held=true);addEventListener('mouseup',()=>held=false);
+addEventListener('touchstart',()=>held=true);addEventListener('touchend',()=>held=false);
+addEventListener('keydown',e=>{if(e.code==='Space'){held=true;e.preventDefault()}if(e.key==='s'||e.key==='S')tg()});
+addEventListener('keyup',e=>{if(e.code==='Space')held=false});
+$('#srcBtn').onclick=tg;function tg(){const e=$('#src');e.style.display=e.style.display==='block'?'none':'block'}
+function squeezeOf(h){const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),p=d(h[0],h[9])||1;
+ const r=[8,12,16,20].reduce((x,i)=>x+d(h[i],h[0]),0)/4/p;return Math.max(0,Math.min(1,(1.75-r)/.55))}
+function step(dt){
+ const closed=sq>.7,f=1-sq*.8;
+ if(!closed)ships.forEach(x=>x.pass=false);
+ leak+=dt*Math.min(1,cur[0]/135)*3;
+ if(closed&&leak>1){leak=0;const fr=ships.filter(x=>x.t<TB&&!x.pass).sort((x,y)=>y.t-x.t)[0];if(fr&&fr.t>TB-SP*3)fr.pass=true}
+ acc+=dt*(closed?1.2:Math.max(.15,f)*1.6);
+ if(acc>.5){acc=0;lane^=1;const last=ships.filter(x=>x.ln===lane).reduce((m,x)=>Math.min(m,x.t),9);
+  if(last>SP*1.3&&ships.length<90)ships.push({t:0,ln:lane,mv:true,sp:.062+Math.random()*.012})}
+ for(const ln of[0,1]){
+  const a=ships.filter(x=>x.ln===ln).sort((x,y)=>y.t-x.t);let prev=9;
+  for(const sh of a){const post=(sh.t>=TB&&closed)||sh.pass;
+   let nt=sh.t+sh.sp*(sh.pass?.4:(post?1:f))*dt;
+   let lim=prev-SP;if(closed&&sh.t<TB&&!sh.pass)lim=Math.min(lim,TB-SP*.8);
+   if(prev<9||(closed&&sh.t<TB&&!sh.pass))nt=Math.max(sh.t,Math.min(nt,lim));
+   sh.mv=nt-sh.t>.00004;sh.t=nt;prev=sh.t}}
+ ships=ships.filter(x=>x.t<1.02)}
+function buildLand(){
+ lc.width=W*D;lc.height=H*D;const c=lc.getContext('2d');c.setTransform(D,0,0,D,0,0);
+ let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ const g=c.createRadialGradient(W*.55,H*.45,50,W*.55,H*.45,W*.85);g.addColorStop(0,'#08203a');g.addColorStop(1,'#030914');
+ c.fillStyle=g;c.fillRect(0,0,W,H);
+ const polys=[
+  [[0,0],[1,0],[1,1],[.97,1],[.965,.75],[.94,.55],[.9,.4],[.86,.27],[.8,.17],[.7,.12],[.6,.12],[.5,.1],[.3,.06],[0,.1]],
+  [[.18,.32],[.3,.22],[.44,.2],[.5,.26],[.4,.3],[.28,.36]],
+  [[.5,.5],[.58,.44],[.66,.4],[.72,.46],[.74,.6],[.72,.8],[.74,1],[.5,1],[.46,.85],[.48,.62]],
+  [[0,.9],[.2,.82],[.36,.78],[.42,.86],[.4,1],[0,1]],
+  [[.57,.15],[.62,.13],[.64,.17],[.6,.19]]];
+ polys.forEach(P=>{
+  const q=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],ax=a[0]*W,ay=a[1]*H,bx=b[0]*W,by=b[1]*H,l=Math.hypot(bx-ax,by-ay)||1,n=Math.max(2,Math.round(l/14)),nx=-(by-ay)/l,ny=(bx-ax)/l;
+   for(let k=0;k<n;k++){const f=k/n,j=k?(R()-.5)*l/n*.9:0;q.push([ax+(bx-ax)*f+nx*j,ay+(by-ay)*f+ny*j])}}
+  const path=()=>{c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath()};
+  c.lineJoin='round';
+  [[34,.07],[18,.1],[8,.16]].forEach(([w,al])=>{path();c.strokeStyle='rgba(60,130,140,'+al+')';c.lineWidth=w;c.stroke()});
+  path();c.fillStyle='#2b2a20';c.fill();
+  c.save();path();c.clip();
+  const cols=['#4a4634','#38352a','#5b5640','#2a281f','#6a6248'];
+  for(let i=0;i<1400;i++){const x=R()*W,y=R()*H,an=-.6+R()*.5,l=6+R()*22;c.strokeStyle=cols[(R()*5)|0];c.globalAlpha=.1+R()*.22;c.lineWidth=1+R()*2;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(an)*l,y+Math.sin(an)*l);c.stroke()}
+  c.restore();c.globalAlpha=1;path();c.strokeStyle='rgba(150,165,150,.45)';c.lineWidth=1.2;c.stroke()})}
+function sea(){
+ ctx.drawImage(lc,0,0,W,H);ctx.lineJoin='round';
+ [['#d1478a',-16],['#4b8bff',-6],['#d9cf8a',8],['#6f9aa8',18]].forEach(([col,o])=>{
+  ctx.beginPath();for(let i=0;i<=60;i++){const p=at(i/60),x=p.x-Math.sin(p.a)*o,y=p.y+Math.cos(p.a)*o;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+  ctx.strokeStyle=col;ctx.globalAlpha=.2;ctx.lineWidth=1.2;ctx.stroke();ctx.globalAlpha=1});
+ ctx.font='600 11px system-ui';ctx.textAlign='center';
+ [['Qeshm',.34,.27,0],['Hormuz Island',.6,.1,0],['Bandar Abbas',.5,.05,0],['Khasab',.6,.47,0],['Musandam',.6,.62,0],['Ras Al Khaimah',.22,.87,0],['PERSIAN GULF',.1,.62,1],['GULF OF OMAN',.9,.9,1]]
+ .forEach(([t,x,y,w])=>{ctx.fillStyle=w?'#4f7a9c':'#a9b3a3';ctx.fillText(t,x*W,y*H)});
+ ctx.font='700 16px system-ui';if('letterSpacing' in ctx)ctx.letterSpacing='5px';ctx.fillStyle='#d6dfcf';
+ [['IRAN',.7,.045],['OMAN',.6,.76],['UAE',.22,.935]].forEach(([t,x,y])=>ctx.fillText(t,x*W,y*H));
+ if('letterSpacing' in ctx)ctx.letterSpacing='0px';
+ ctx.fillStyle='#c3ceda';ctx.font='600 12px system-ui';ctx.fillText('Strait of Hormuz (~39 km at narrowest)',.66*W,.34*H)}
+function draw(){
+ sea();
+ for(const sh of ships){const p=at(Math.min(1,sh.t)),off=sh.ln?7:-7;
+  const x=p.x-Math.sin(p.a)*off,y=p.y+Math.cos(p.a)*off,pa=sh.pass&&sq>.7,qd=!sh.mv&&sq>.7&&!pa;
+  ctx.save();ctx.translate(x,y);ctx.rotate(p.a);ctx.scale(1.15,1.15);
+  ctx.shadowColor=pa?'#ff4d4d':'#fbbf24';ctx.shadowBlur=pa?12:qd?2:6;ctx.fillStyle=pa?'#ff4d4d':qd?'#9c7a2c':'#d9a03a';
+  ctx.beginPath();ctx.moveTo(14,0);ctx.quadraticCurveTo(11,-3.6,8,-3.6);ctx.lineTo(-13,-3.6);ctx.lineTo(-13,3.6);ctx.lineTo(8,3.6);ctx.quadraticCurveTo(11,3.6,14,0);ctx.fill();
+  ctx.shadowBlur=0;ctx.fillStyle=pa?'#ffd0d0':'#fff1c2';
+  [6.5,2.5,-1.5,-5.5].forEach(dx=>{ctx.beginPath();ctx.arc(dx,0,1.8,0,7);ctx.fill()});
+  ctx.fillStyle='#e6edf6';ctx.fillRect(-13,-3.2,5,6.4);ctx.fillStyle='#8a97aa';ctx.fillRect(-11,-1.3,2,2.6);
+  ctx.restore()}
+ const ba=Math.max(0,Math.min(1,(sq-.4)/.3));
+ if(ba>0){const b=at(TB),h=26*ba;ctx.save();ctx.globalAlpha=ba;ctx.translate(b.x,b.y);ctx.rotate(b.a+Math.PI/2);
+  ctx.strokeStyle='#ff5d5d';ctx.shadowColor='#ff5d5d';ctx.shadowBlur=18;ctx.lineWidth=5;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(0,-h);ctx.lineTo(0,h);ctx.stroke();ctx.restore();
+  ctx.fillStyle='rgba(255,93,93,'+ba+')';ctx.font='700 13px system-ui';ctx.textAlign='center';ctx.fillText('CLOSED',b.x,b.y+50)}
+}
+function connections(){return[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]]}
+function preview(){
+ pc.save();pc.clearRect(0,0,200,150);pc.translate(200,0);pc.scale(-1,1);
+ if(vid.readyState>=2)pc.drawImage(vid,0,0,200,150);
+ if(hand){pc.strokeStyle='#2dd4bf';pc.lineWidth=2;
+  connections().forEach(([a,b])=>{pc.beginPath();pc.moveTo(hand[a].x*200,hand[a].y*150);pc.lineTo(hand[b].x*200,hand[b].y*150);pc.stroke()})}
+ pc.restore()}
+function ui_(){
+ const day=s*TOT;
+ $('#date').textContent=new Date(D0+STEPS[ci]*864e5).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+ $('#ev').textContent=CAP[ci];
+ $('#tlf').style.width=s*100+'%';
+ M.forEach((m,i)=>{const v=cur[i],r=rowEls[i];r.querySelector('.v').textContent=m.f(v);
+  let fr=(v-m.lo)/(m.hi-m.lo);if(m.inv)fr=1-fr;fr=Math.max(0,Math.min(1,fr));
+  const bar=r.querySelector('.bar i');bar.style.width=(fr*100)+'%';bar.style.background=fr>.6?'#ff5d5d':fr>.25?'#fbbf24':'#2dd4bf'});
+ const p=$('#pill');p.className=sq>.7?'c':sq>.15?'m':'';
+ p.textContent=sq>.7?'STRAIT CLOSED':sq>.15?'RESTRICTED':'STRAIT OPEN';
+ $('#note').textContent=sq>.7?'Red ships are the few still slipping past, slowly, in line with that date\'s transit count. Between dated readings, values are interpolated.':'Open palm rewinds to Feb 2026. Hold a fist to move through the year.';
+ if(sq>.7){const n=$('#note');if(ci>=5&&ci<=7)n.textContent+=' Vessels per day for Jun-Aug is interpolated; S&P has not published those months.';else if(ci>=9)n.textContent+=' No S&P vessel count published after October.'}}
+let last=performance.now();
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(hl&&vid.readyState>=2&&vid.currentTime!==lastVT){lastVT=vid.currentTime;
+  try{const r=hl.detectForVideo(vid,now);hand=r.landmarks&&r.landmarks[0]||null}catch(e){}}
+ if(hand){sqT=squeezeOf(hand);lastHand=now}else if(now-lastHand>1200)sqT=0;
+ if(held)sqT=1;
+ sq+=(sqT-sq)*Math.min(1,dt*8);
+ u=Math.max(0,Math.min(NS-1,u+(sq>.7?dt/1.5:-dt*7)));
+ {const i=Math.min(NS-2,Math.floor(u)),g=Math.max(0,((u-i)-.55)/.45),e=g*g*(3-2*g);s=(STEPS[i]+(STEPS[i+1]-STEPS[i])*e)/TOT;ci=e>.5?i+1:i}
+ cur=M.map(m=>ip(m.p,s*TOT));
+ step(dt);draw();preview();
+ if(now-ui>100){ui=now;ui_()}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+(async()=>{const msg=$('#camMsg');
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+  vid.srcObject=st;await vid.play();
+  const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const {FilesetResolver,HandLandmarker}=await import(V+'/vision_bundle.mjs');
+  const fs=await FilesetResolver.forVisionTasks(V+'/wasm');
+  hl=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1});
+  msg.style.display='none';
+ }catch(e){msg.textContent='Hand tracking unavailable ('+(e.message||e.name)+'). Use mouse or Space.'}
+})();
+</script></body></html>
